@@ -86,7 +86,8 @@ cd ~/dotfiles
 1. Installs a small set of Node-based global CLIs with `npm i -g` (currently `vercel`, `convex`, and `rea-agents`). Skipped if `npm` is missing; failures warn without aborting the installer.
 1. Installs the global Vercel agent skills via `npx --yes skills add --agent pi --agent claude-code -g -y https://github.com/vercel-labs/agent-skills`. The skills land in `~/.agents/skills/` and are symlinked into `~/.pi/agent/skills/` and `~/.claude/skills/`. Skipped if `npm` is missing; failures warn without aborting.
 1. On macOS, installs the Grok Bot desktop app with `brew install --cask grok-bot`. Skipped if `brew` is missing or the cask is already installed; failures warn without aborting.
-1. Installs the T3 Code desktop app if it is missing or older than Beta (0.1.0). macOS uses `brew install --cask t3-code`, skipped when `/Applications/T3 Code (Beta).app` exists. Arch-based Linux, including Omarchy, uses `yay -S --needed --noconfirm aur/t3code-bin`, because Omarchy's own repo still ships the old Alpha build. The Linux step is skipped while the app is running, so open agent sessions are not interrupted. Without `yay`, it warns if the app is missing. Failures warn without aborting.
+1. Installs the T3 Code desktop app if it is missing or older than Beta (0.1.0). macOS uses `brew install --cask t3-code`, skipped when `/Applications/T3 Code (Beta).app` exists. On Linux, the self-updating AppImage from T3's own installer (`~/.local/share/t3code/T3-Code.AppImage`) counts as installed. Otherwise Arch-based Linux, including Omarchy, uses `yay -S --needed --noconfirm aur/t3code-bin`, because Omarchy's own repo still ships the old Alpha build. The AUR step is skipped while the app is running, so open agent sessions are not interrupted. Without `yay`, it warns if the app is missing. Failures warn without aborting.
+1. On Linux machines with the T3 Code background service (`~/.config/systemd/user/t3code.service`), writes `~/.local/share/applications/t3code.desktop` so the desktop app runs with `T3CODE_HOME=~/.t3-desktop`. A differing launcher is moved to a timestamped backup first. See [T3 Code](#t3-code).
 
 `install.sh` does not install or upgrade Homebrew itself or the broader npm package set; it only installs the named global CLIs, skills, and desktop apps listed above.
 
@@ -376,8 +377,10 @@ git pull --ff-only
 herdr server reload-config
 ```
 
-`install.sh` installs the T3 Code desktop app. The AUR package does not include
-the `t3` command; add it from **Settings → About** in the app.
+### T3 Code
+
+`install.sh` installs the T3 Code desktop app. If the `t3` command is missing,
+add it from **Settings → About** in the app.
 
 To run T3 Code without installing it:
 
@@ -399,6 +402,24 @@ Override the npm package if needed:
 ```sh
 T3_CODE_NPX_PACKAGE='actual-package@latest' npxt3
 ```
+
+On omarchy, the T3 Code background service (`t3 up`, unit `t3code.service`)
+serves `~/.t3` on port 3773, which Tailscale Serve publishes on port 443. The
+desktop app refuses to open a T3 home the service is using ("This T3 home is
+unavailable"), so `install.sh` points the desktop launcher at `~/.t3-desktop`
+on any Linux machine with that unit. To reach the service's projects and
+threads from the desktop app, pair it once per machine:
+
+```sh
+t3 pair --label "$(hostname) desktop"
+```
+
+Paste the token into the desktop app within five minutes. The app rewrites its
+hidden `t3code://` handler (`com.t3tools.T3Code.desktop`) on every start, so a
+link that cold-starts the app still opens `~/.t3` and shows the error; open
+the app from the launcher first. If the service is uninstalled later, restore
+the `t3code.desktop.backup.*` file beside the generated launcher so the
+desktop app uses `~/.t3` again.
 
 ## Omarchy configuration
 
