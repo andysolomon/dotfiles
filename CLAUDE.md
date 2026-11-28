@@ -36,9 +36,17 @@ It is a false positive — this repo has no web app. Ignore it.
 - It symlinks `ssh/config` to `~/.ssh/config`. A pre-existing real file is backed up to
   `~/.ssh/config.pre-dotfiles`. Keys and `known_hosts` remain machine-local.
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
-  `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. Omarchy's
-  repo still ships the old Alpha build, so the AUR package is named explicitly. The Linux
-  step is skipped while `t3code` is running.
+  `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. On Linux,
+  the self-updating AppImage from T3's own installer
+  (`~/.local/share/t3code/T3-Code.AppImage`, what omarchy and quattro run) counts as
+  installed. Omarchy's repo still ships the old Alpha build, so the AUR package is named
+  explicitly. The AUR step is skipped while `t3code` is running.
+- On Linux with the T3 background service (`~/.config/systemd/user/t3code.service`,
+  installed by `t3 up`; omarchy serves it on Tailscale port 443), it writes
+  `~/.local/share/applications/t3code.desktop` so the desktop app runs with
+  `T3CODE_HOME=~/.t3-desktop`. The desktop app refuses a T3 home the service is using.
+  A differing launcher is backed up first. Pair the app with the service once per
+  machine with `t3 pair`.
 - On Omarchy, it copies only the explicit allowlist: `omarchy/hypr/input.lua` to
   `~/.config/hypr/input.lua`, `omarchy/shell.json` to `~/.config/omarchy/shell.json`,
   and `omarchy/XCompose` to `~/.XCompose`. Parent directories are created as needed.
