@@ -283,10 +283,13 @@ install_brew_cask() {
 
 install_brew_cask grok-bot
 
-# Install the T3 Code desktop app (idempotent). Beta is 0.1.0 and up. Omarchy's
-# pacman repo still ships the old Alpha build under the same package name, so
-# Arch installs name the AUR package explicitly. Failures warn but do not abort.
+# Install the T3 Code desktop app (idempotent). Beta is 0.1.0 and up. T3's own
+# Linux installer puts a self-updating AppImage at T3_CODE_APPIMAGE; that copy
+# counts as installed. Otherwise, Omarchy's pacman repo still ships the old
+# Alpha build under the same package name, so Arch installs name the AUR
+# package explicitly. Failures warn but do not abort.
 T3_CODE_MIN_VERSION="0.1.0"
+T3_CODE_APPIMAGE="$HOME/.local/share/t3code/T3-Code.AppImage"
 
 install_t3_code() {
   case "$(uname -s)" in
@@ -298,6 +301,9 @@ install_t3_code() {
       fi
       ;;
     Linux)
+      if [ -x "$T3_CODE_APPIMAGE" ]; then
+        return 0
+      fi
       if ! command -v yay >/dev/null 2>&1; then
         if ! command -v t3code >/dev/null 2>&1; then
           echo "WARNING: yay not found; install T3 Code by hand: https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md" >&2
@@ -324,6 +330,47 @@ install_t3_code() {
 }
 
 install_t3_code
+
+# The desktop app will not open on the T3 home the background service uses
+# (`t3 up` installs t3code.service with T3CODE_HOME=~/.t3). When that service
+# is installed on Linux, launch the desktop app from its own home instead and
+# pair it with the service through `t3 pair`. The launcher replaces T3's own
+# entry by desktop-file ID; a differing file is backed up first.
+T3_CODE_DESKTOP_HOME="$HOME/.t3-desktop"
+
+install_t3_code_desktop_launcher() {
+  [ "$(uname -s)" = Linux ] || return 0
+  [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/t3code.service" ] || return 0
+  if [ -x "$T3_CODE_APPIMAGE" ]; then
+    t3_code_bin="$T3_CODE_APPIMAGE"
+  elif t3_code_bin="$(command -v t3code)"; then
+    :
+  else
+    return 0
+  fi
+
+  t3_code_launcher="${XDG_DATA_HOME:-$HOME/.local/share}/applications/t3code.desktop"
+  t3_code_launcher_tmp="$(mktemp)"
+  cat > "$t3_code_launcher_tmp" <<EOF
+[Desktop Entry]
+Type=Application
+Name=T3 Code
+Comment=T3 Code desktop app, using its own T3 home beside the background service
+Exec=env "T3CODE_HOME=$T3_CODE_DESKTOP_HOME" "$t3_code_bin" %U
+TryExec=$t3_code_bin
+Icon=t3code
+StartupWMClass=com.t3tools.T3Code
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/t3code;x-scheme-handler/t3code-dev;
+EOF
+  chmod 644 "$t3_code_launcher_tmp"
+  mkdir -p "$(dirname "$t3_code_launcher")"
+  install_omarchy_copy "$t3_code_launcher_tmp" "$t3_code_launcher"
+  rm -f "$t3_code_launcher_tmp"
+}
+
+install_t3_code_desktop_launcher
 
 PLUG_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/site/autoload/plug.vim"
 
