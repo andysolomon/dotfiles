@@ -1,3 +1,9 @@
+## [1.18.1](https://github.com/andysolomon/dotfiles/compare/v1.18.0...v1.18.1) (2026-11-28)
+
+### Bug Fixes
+
+* **install:** count T3's AppImage and keep the desktop app off the service home ([#40](https://github.com/andysolomon/dotfiles/issues/40)) ([0eef568](https://github.com/andysolomon/dotfiles/commit/0eef56855caa36b1f6742ab5cde485ed489903eb))
+
 ## [1.18.0](https://github.com/andysolomon/dotfiles/compare/v1.17.0...v1.18.0) (2026-11-13)
 
 ### Features
