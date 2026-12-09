@@ -260,6 +260,30 @@ install_vercel_agent_skills() {
 
 install_vercel_agent_skills
 
+# Install the pstack plugin for Claude Code (idempotent). The Claude Code plugin
+# is pstack's only supported install outside Cursor; its commands are prefixed,
+# e.g. /pstack:poteto-mode. An installed copy is left alone, since the cursor
+# marketplace does not auto-update: update with
+# `claude plugin update pstack@cursor-plugins`. Failures warn but do not abort.
+install_pstack_plugin() {
+  if ! command -v claude >/dev/null 2>&1; then
+    echo "WARNING: claude not found; skipping pstack plugin install." >&2
+    return 0
+  fi
+  if claude plugin list 2>/dev/null | grep -q 'pstack@cursor-plugins'; then
+    return 0
+  fi
+  echo "Installing the pstack Claude Code plugin"
+  if claude plugin marketplace add cursor/plugins &&
+      claude plugin install pstack@cursor-plugins --scope user; then
+    :
+  else
+    echo "WARNING: pstack plugin install failed." >&2
+  fi
+}
+
+install_pstack_plugin
+
 # Install Homebrew casks (idempotent, macOS only). Skipped if brew is
 # unavailable or the cask is already installed; failures warn but do not abort.
 install_brew_cask() {

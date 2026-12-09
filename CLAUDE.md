@@ -35,6 +35,9 @@ It is a false positive — this repo has no web app. Ignore it.
 - It symlinks `herdr/config.toml` to `~/.config/herdr/config.toml` if that path is missing.
 - It symlinks `ssh/config` to `~/.ssh/config`. A pre-existing real file is backed up to
   `~/.ssh/config.pre-dotfiles`. Keys and `known_hosts` remain machine-local.
+- It installs the pstack Claude Code plugin (`pstack@cursor-plugins`, from the
+  `cursor/plugins` marketplace) when `claude` is on PATH and the plugin is missing. An
+  installed copy is not updated; run `claude plugin update pstack@cursor-plugins`.
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
   `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. On Linux,
   the self-updating AppImage from T3's own installer
