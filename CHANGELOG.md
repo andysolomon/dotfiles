@@ -1,3 +1,9 @@
+## [1.19.0](https://github.com/andysolomon/dotfiles/compare/v1.18.1...v1.19.0) (2026-12-09)
+
+### Features
+
+* **install:** install the pstack Claude Code plugin ([#41](https://github.com/andysolomon/dotfiles/issues/41)) ([585e6ef](https://github.com/andysolomon/dotfiles/commit/585e6ef565d3527c6142e6b37efeacf2ae5e1959))
+
 ## [1.18.1](https://github.com/andysolomon/dotfiles/compare/v1.18.0...v1.18.1) (2026-11-28)
 
 ### Bug Fixes
