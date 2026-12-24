@@ -1,0 +1,67 @@
+#!/bin/sh
+#
+# Run one heavy job at a time on this machine. Agents in separate sessions cannot see
+# each other, so several full test suites, evals or renders at once push the load past
+# what the machine can do: tests time out, and omarchy has run out of memory.
+#
+#   heavy <command> [args...]   wait for the current heavy job, then run at low priority
+#   heavy --status              say what is running, without waiting
+#
+# Exit status is the command's own, or 75 if the wait passes HEAVY_WAIT seconds
+# (default 3600). A heavy command started by another heavy command runs straight away.
+#
+set -eu
+
+DIR="${HEAVY_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/heavy}"
+LOCK="$DIR/lock"
+OWNER="$DIR/owner"
+WAIT="${HEAVY_WAIT:-3600}"
+
+# try_lock SECONDS COMMAND...: hold the lock while COMMAND runs; 75 if it stays taken.
+# The kernel drops the lock when the holder dies, so a killed job cannot block the next.
+try_lock() {
+  secs="$1"
+  shift
+  if command -v flock >/dev/null 2>&1; then
+    flock -E 75 -w "$secs" "$LOCK" "$@"
+  elif command -v lockf >/dev/null 2>&1; then
+    lockf -k -s -t "$secs" "$LOCK" "$@"
+  else
+    echo "heavy: needs flock (Linux) or lockf (macOS)" >&2
+    exit 69
+  fi
+}
+
+case "${1:-}" in
+  "" | -h | --help)
+    sed -n '3,13s/^# \{0,1\}//p' "$0"
+    exit 0
+    ;;
+  --status)
+    mkdir -p "$DIR"
+    if try_lock 0 true; then
+      echo "free"
+    else
+      echo "busy: $(cat "$OWNER" 2>/dev/null || echo unknown)"
+    fi
+    exit 0
+    ;;
+  --locked)
+    # Internal: this process holds the lock.
+    shift
+    printf 'pid %s since %s in %s: %s\n' "$$" "$(date '+%H:%M:%S')" "$PWD" "$*" >"$OWNER"
+    HEAVY_HELD=1
+    export HEAVY_HELD
+    exec nice -n 10 "$@"
+    ;;
+esac
+
+if [ -n "${HEAVY_HELD:-}" ]; then
+  exec "$@"
+fi
+
+mkdir -p "$DIR"
+if ! try_lock 0 true; then
+  echo "heavy: waiting up to ${WAIT}s for $(cat "$OWNER" 2>/dev/null || echo 'another job')" >&2
+fi
+try_lock "$WAIT" "$0" --locked "$@"

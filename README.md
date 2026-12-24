@@ -27,7 +27,7 @@ Personal shell, editor, and Herdr configuration with a bootstrap installer.
 - `aliases`: command aliases for git/workflow shortcuts.
 - `vimrc*` and `vim/`: Vim + Neovim settings and plugin config.
 - `tmux.conf` and `.tmux/`: leftover tmux config kept only as a soak-period emergency hatch; daily multiplexing is Herdr.
-- `bin/`: utility scripts (`git-churn`, `replace`, `tat`, etc).
+- `bin/`: utility scripts (`git-churn`, `heavy`, `replace`, `tat`, etc).
 - `ssh/config`: tracked host aliases; installed as `~/.ssh/config` without managing private keys.
 - `docs/`: repository planning and decision records; it is intentionally not linked into `$HOME`.
 - `herdr/`: Herdr config; `install.sh` links `herdr/config.toml` to `~/.config/herdr/config.toml` instead of `~/.herdr`.
