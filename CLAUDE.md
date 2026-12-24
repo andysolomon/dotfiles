@@ -21,7 +21,8 @@ It is a false positive — this repo has no web app. Ignore it.
 
 - It iterates **every top-level file/dir** and symlinks it to `$HOME/.<name>`
   (e.g. `zshrc` → `~/.zshrc`, `vim/` → `~/.vim`). Skipped: `install.sh`, `README.md`,
-  `claude/` (Claude Code setup, not `~/.claude`), `docs/` (repo planning),
+  `agent-rules/` (rules for Codex and Pi), `claude/` (Claude Code setup, not `~/.claude`),
+  `docs/` (repo planning),
   `herdr/` (XDG config, not `~/.herdr`), `omarchy/`
   (Omarchy-specific XDG config), `ssh/` (installed as `~/.ssh/config`, without
   managing private keys), and `voicestudio/` (a launchd job for the Mac). A new top-level file
@@ -51,6 +52,12 @@ It is a false positive — this repo has no web app. Ignore it.
   Haiku. Every run reapplies the settings; to undo one for good, edit `claude/install.sh`.
   Turn the plugin on for one project with
   `claude plugin enable vercel@claude-plugins-official --scope local`.
+- It runs `agent-rules/install.sh`, which gives Codex and Pi the rules in
+  `agent-rules/token-efficiency.md` and can also be run alone. Codex gets them as a marked
+  block in `~/.codex/AGENTS.md`, backed up first; edit the tracked file, not the block. Pi
+  and ARC Pi get a symlink at `APPEND_SYSTEM.md` in `~/.pi/agent` and `~/.arc-pi`, unless
+  their `AGENTS.md` already has the block (omarchy shares one file between Codex, Pi and
+  Claude Code).
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
   `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. On Linux,
   the self-updating AppImage from T3's own installer
