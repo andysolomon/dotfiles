@@ -56,7 +56,7 @@ require_supported_nvim
 
 skip_top_level() {
   case "$1" in
-    install.sh|README.md|claude|docs|herdr|omarchy|ssh|voicestudio) return 0 ;;
+    install.sh|README.md|agent-rules|claude|docs|herdr|omarchy|ssh|voicestudio) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -232,6 +232,11 @@ keep_agent_history
 # Token-saving rules, subagent and settings for Claude Code.
 if ! sh "$PWD/claude/install.sh"; then
   echo "WARNING: Claude Code setup failed." >&2
+fi
+
+# The same kind of rules for Codex and Pi.
+if ! sh "$PWD/agent-rules/install.sh"; then
+  echo "WARNING: Codex and Pi rules setup failed." >&2
 fi
 
 # ~/.bin is on PATH (zsh/configs/post/path.zsh). If it is already a real
