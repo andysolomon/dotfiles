@@ -1,3 +1,9 @@
+## [1.21.0](https://github.com/andysolomon/dotfiles/compare/v1.20.0...v1.21.0) (2026-12-24)
+
+### Features
+
+* **bin:** queue heavy jobs one per machine with heavy ([#43](https://github.com/andysolomon/dotfiles/issues/43)) ([516168c](https://github.com/andysolomon/dotfiles/commit/516168cc6fed510fa3d82460ceeb94ff88048d0a))
+
 ## [1.20.0](https://github.com/andysolomon/dotfiles/compare/v1.19.0...v1.20.0) (2026-12-24)
 
 ### Features
