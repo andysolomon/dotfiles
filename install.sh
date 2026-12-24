@@ -172,6 +172,63 @@ install_voicestudio_watchdog() {
 
 install_voicestudio_watchdog
 
+# Keep at least AGENT_HISTORY_DAYS of Claude Code and Gemini CLI history. Both delete
+# sessions after 30 days by default; 200 days is six months plus a margin. This only
+# raises retention: a longer setting, or Gemini cleanup turned off, is left alone.
+# Failures warn but do not abort.
+AGENT_HISTORY_DAYS=200
+
+# Apply a jq filter to a JSON settings file, backing it up first. No-op when the filter
+# changes nothing. Writes through symlinks and keeps the file's mode.
+update_agent_settings() {
+  settings_file="$1"
+  settings_filter="$2"
+
+  if [ -s "$settings_file" ]; then
+    settings_old="$(jq . "$settings_file" 2>/dev/null)" || settings_old=""
+  else
+    settings_old="{}"
+  fi
+  if [ -z "$settings_old" ] || ! settings_new="$(printf '%s\n' "$settings_old" \
+      | jq --argjson days "$AGENT_HISTORY_DAYS" "$settings_filter" 2>/dev/null)"; then
+    echo "WARNING: could not update $settings_file; set its history retention by hand." >&2
+    return 0
+  fi
+  [ "$settings_new" != "$settings_old" ] || return 0
+
+  if [ -s "$settings_file" ]; then
+    settings_backup="$settings_file.backup.$(date +%Y%m%d-%H%M%S)"
+    echo "Backing up $settings_file to $settings_backup"
+    cp -p "$settings_file" "$settings_backup"
+  fi
+  echo "Keeping $AGENT_HISTORY_DAYS days of history in $settings_file"
+  printf '%s\n' "$settings_new" > "$settings_file"
+}
+
+keep_agent_history() {
+  [ -d "$HOME/.claude" ] || [ -d "$HOME/.gemini" ] || return 0
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "WARNING: jq not found; Claude Code and Gemini CLI may delete history after 30 days." >&2
+    return 0
+  fi
+  if [ -d "$HOME/.claude" ]; then
+    update_agent_settings "$HOME/.claude/settings.json" '
+      if (.cleanupPeriodDays // 0) < $days then .cleanupPeriodDays = $days else . end'
+  fi
+  # Gemini ages are <number><unit>, with units h, d, w and m (30 days).
+  if [ -d "$HOME/.gemini" ]; then
+    update_agent_settings "$HOME/.gemini/settings.json" '
+      def age_days:
+        ((. // "0d") | capture("^(?<n>[0-9]+)(?<u>[hdwm])$")) // {n: "0", u: "d"}
+        | (.n | tonumber) * {h: (1 / 24), d: 1, w: 7, m: 30}[.u];
+      if .general.sessionRetention.enabled == false
+        or (.general.sessionRetention.maxAge | age_days) >= $days
+      then . else .general.sessionRetention += {enabled: true, maxAge: "\($days)d"} end'
+  fi
+}
+
+keep_agent_history
+
 # ~/.bin is on PATH (zsh/configs/post/path.zsh). If it is already a real
 # directory, the top-level loop cannot replace it with a symlink to bin/, so
 # link each executable into ~/.bin the same way npxt3 was installed.
