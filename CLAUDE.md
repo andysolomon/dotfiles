@@ -21,7 +21,8 @@ It is a false positive — this repo has no web app. Ignore it.
 
 - It iterates **every top-level file/dir** and symlinks it to `$HOME/.<name>`
   (e.g. `zshrc` → `~/.zshrc`, `vim/` → `~/.vim`). Skipped: `install.sh`, `README.md`,
-  `agent-rules/` (rules for Codex and Pi), `claude/` (Claude Code setup, not `~/.claude`), `docs/` (repo planning),
+  `agent-rules/` (rules for Codex and Pi), `claude/` (Claude Code setup, not `~/.claude`),
+  `docs/` (repo planning),
   `herdr/` (XDG config, not `~/.herdr`), `omarchy/`
   (Omarchy-specific XDG config), `ssh/` (installed as `~/.ssh/config`, without
   managing private keys), and `voicestudio/` (a launchd job for the Mac). A new top-level file
