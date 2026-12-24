@@ -1,3 +1,9 @@
+## [1.22.0](https://github.com/andysolomon/dotfiles/compare/v1.21.0...v1.22.0) (2026-12-24)
+
+### Features
+
+* **install:** cut Claude Code token use with shared rules and a Haiku Explore agent ([#44](https://github.com/andysolomon/dotfiles/issues/44)) ([2c918dd](https://github.com/andysolomon/dotfiles/commit/2c918dd6555184ecd301bf56fd0526021cb77278))
+
 ## [1.21.0](https://github.com/andysolomon/dotfiles/compare/v1.20.0...v1.21.0) (2026-12-24)
 
 ### Features
