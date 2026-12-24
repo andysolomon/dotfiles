@@ -160,6 +160,9 @@ inside Herdr.
 - `tat` — focus or create a Herdr workspace for the current directory.
 - `git-churn` — rank files by commit frequency.
 - `replace` — project-wide find/replace helper.
+- `heavy` — run one heavy job (full test suite, eval, render, model check) at a time per
+  machine: `heavy bun run test:e2e`. Others wait their turn, up to `HEAVY_WAIT` seconds
+  (default 3600), then run at low priority. `heavy --status` says what is running.
 - `voicestudio-watchdog` — macOS only; see VoiceStudio (Mac) below.
 
 ### VoiceStudio (Mac)
@@ -206,10 +209,13 @@ or credentials.
 Use this shared machine inventory for remote operations. Confirm `hostname` and
 `whoami` before changing another machine. Current known devices:
 
-- `andrews-mac-mini` / `Andrews-Mac-mini` / `100.77.5.31` / macOS / current Mac mini.
-- `qianas-macbook-pro` / `100.122.22.119` / macOS (Intel) / other MacBook Pro.
+- `andrews-mac-mini` / `Andrews-Mac-mini` / `100.77.5.31` / macOS / current Mac mini (M4 Pro,
+  24 GB, fastest CPU).
+- `qianas-macbook-pro` / `100.122.22.119` / macOS (Intel i9, 16 threads, 64 GB) / most memory of
+  any machine here; asleep on battery, awake on AC power.
 - `omarchy` / `100.99.5.122` / Omarchy Linux / SSH user `andysolomon` / dotfiles at
-  `~/Documents/Github/dotfiles`.
+  `~/Documents/Github/dotfiles`. Laptop, 12 threads, 16 GB: it has
+  run out of memory, so start heavy work on the Mac mini or the MacBook instead.
 - `quattro` / `100.95.99.56` / Omarchy Linux / SSH user `andysolomon` / dotfiles at
   `~/Documents/Github/dotfiles`.
 - `steamdeck` / `100.99.185.6` / Linux / offline since July 2026; SSH user and setup
