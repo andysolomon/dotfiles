@@ -1,3 +1,9 @@
+## [1.20.0](https://github.com/andysolomon/dotfiles/compare/v1.19.0...v1.20.0) (2026-12-24)
+
+### Features
+
+* **install:** keep 200 days of Claude Code and Gemini CLI history ([#42](https://github.com/andysolomon/dotfiles/issues/42)) ([20ec662](https://github.com/andysolomon/dotfiles/commit/20ec662ef255ab044957edc9c94ba1adf89faa5a))
+
 ## [1.19.0](https://github.com/andysolomon/dotfiles/compare/v1.18.1...v1.19.0) (2026-12-09)
 
 ### Features
