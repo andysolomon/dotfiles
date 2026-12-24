@@ -21,7 +21,8 @@ It is a false positive — this repo has no web app. Ignore it.
 
 - It iterates **every top-level file/dir** and symlinks it to `$HOME/.<name>`
   (e.g. `zshrc` → `~/.zshrc`, `vim/` → `~/.vim`). Skipped: `install.sh`, `README.md`,
-  `docs/` (repo planning), `herdr/` (XDG config, not `~/.herdr`), `omarchy/`
+  `claude/` (Claude Code setup, not `~/.claude`), `docs/` (repo planning),
+  `herdr/` (XDG config, not `~/.herdr`), `omarchy/`
   (Omarchy-specific XDG config), and `ssh/` (installed as `~/.ssh/config`, without
   managing private keys). A new top-level file
   named `foo` becomes `~/.foo` on next install — name new files with that in mind.
@@ -40,6 +41,13 @@ It is a false positive — this repo has no web app. Ignore it.
   `general.sessionRetention.maxAge` in `~/.gemini/settings.json`. It edits only those keys
   with `jq`, backs the file up first, and never lowers a longer setting. Each agent is
   skipped when its folder is missing. The other agents have no known age-based cleanup.
+- It runs `claude/install.sh`, which sets up token-saving defaults for Claude Code and can
+  also be run alone. It links `claude/rules/*.md` and `claude/agents/*.md` into `~/.claude/`,
+  adds `claude.ai Vercel` to `deniedMcpServers`, and sets the Vercel plugin to `false` when
+  it is on. `claude/agents/Explore.md` replaces the built-in Explore agent so it runs on
+  Haiku. Every run reapplies the settings; to undo one for good, edit `claude/install.sh`.
+  Turn the plugin on for one project with
+  `claude plugin enable vercel@claude-plugins-official --scope local`.
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
   `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. Omarchy's
   repo still ships the old Alpha build, so the AUR package is named explicitly. The Linux

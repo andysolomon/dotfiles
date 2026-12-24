@@ -67,13 +67,14 @@ cd ~/dotfiles
 
 1. Fails before any home, plugin, or parser mutation unless `nvim` is available and reports 0.12+.
 1. Symlinks each top-level repo item to `$HOME` as a dotfile.
-1. Skips `install.sh`, `README.md`, the repository-only `docs/` planning directory, `herdr/`, `omarchy/`, `ssh/`, and `voicestudio/` from generic top-level symlinking.
+1. Skips `install.sh`, `README.md`, `claude/`, the repository-only `docs/` planning directory, `herdr/`, `omarchy/`, `ssh/`, and `voicestudio/` from generic top-level symlinking.
 1. Warns (does not overwrite) if a destination exists and is not a symlink.
 1. Symlinks `ssh/config` to `~/.ssh/config`. If a real file is already there, it is moved to `~/.ssh/config.pre-dotfiles` first. Private keys remain unmanaged.
 1. On Omarchy, copies only the explicit allowlist: `omarchy/hypr/input.lua` to `~/.config/hypr/input.lua`, `omarchy/shell.json` to `~/.config/omarchy/shell.json`, and `omarchy/XCompose` to `~/.XCompose`. Parent directories are created as needed. Identical regular files are skipped; differing files and symlinks are moved to timestamped backups before replacement.
 1. For XCompose, preserves any existing `~/.XCompose.local`. If it is absent, an empty mode-600 file is created only when `~/.XCompose` is absent or already equals the tracked wrapper. If an existing `~/.XCompose` differs while the local file is absent, the installer warns and leaves it untouched.
 1. On a Mac running VoiceStudio (`~/Library/LaunchAgents/sh.voicestudio.backend.plist` exists), installs `voicestudio/watchdog.plist` as `~/Library/LaunchAgents/sh.dotfiles.voicestudio-watchdog.plist`, with this checkout's paths filled in, and loads it. See [VoiceStudio memory watchdog](#voicestudio-memory-watchdog).
 1. Keeps at least 200 days of Claude Code and Gemini CLI history (both delete sessions after 30 days by default) by raising `cleanupPeriodDays` in `~/.claude/settings.json` and `general.sessionRetention.maxAge` in `~/.gemini/settings.json`. Other settings are kept, a changed file is backed up first, and a longer retention is never lowered. An agent whose folder is missing is skipped. Needs `jq`; failures warn without aborting.
+1. Runs `claude/install.sh` when `~/.claude` exists, to cut Claude Code's token use. It links `claude/rules/` and `claude/agents/` into `~/.claude/`, which includes an `Explore` agent that runs on Haiku. In `~/.claude/settings.json` it blocks the `claude.ai Vercel` connector and turns off the Vercel plugin, after backing the file up. To use the plugin in one project, run `claude plugin enable vercel@claude-plugins-official --scope local` there. The script can be run alone.
 1. If `~/.bin` is already a real directory (not a symlink to `bin/`), links each executable from `bin/` into `~/.bin/` so `tat` and the other PATH utilities resolve.
 1. Creates `~/.config/nvim/init.vim` (if missing) with `source ~/.vimrc`.
 1. Symlinks `herdr/config.toml` to `~/.config/herdr/config.toml` if that path is missing.
