@@ -1,3 +1,9 @@
+## [1.23.0](https://github.com/andysolomon/dotfiles/compare/v1.22.0...v1.23.0) (2026-12-24)
+
+### Features
+
+* **install:** add token-saving rules for Codex and Pi ([#45](https://github.com/andysolomon/dotfiles/issues/45)) ([a25a920](https://github.com/andysolomon/dotfiles/commit/a25a92014ab3f0b55fbffd7b78baae4e1eca61ea))
+
 ## [1.22.0](https://github.com/andysolomon/dotfiles/compare/v1.21.0...v1.22.0) (2026-12-24)
 
 ### Features
