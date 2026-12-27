@@ -56,7 +56,7 @@ require_supported_nvim
 
 skip_top_level() {
   case "$1" in
-    install.sh|README.md|agent-rules|claude|docs|herdr|omarchy|ssh|voicestudio) return 0 ;;
+    install.sh|README.md|agent-rules|claude|docs|herdr|omarchy|ssh|t3|voicestudio) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -237,6 +237,11 @@ fi
 # The same kind of rules for Codex and Pi.
 if ! sh "$PWD/agent-rules/install.sh"; then
   echo "WARNING: Codex and Pi rules setup failed." >&2
+fi
+
+# Local fx -> T3 Code HTTP quota source (Token Pass, budget, AI Gateway credits).
+if ! sh "$PWD/t3/install.sh"; then
+  echo "WARNING: T3 fx quota bridge setup failed." >&2
 fi
 
 # ~/.bin is on PATH (zsh/configs/post/path.zsh). If it is already a real
