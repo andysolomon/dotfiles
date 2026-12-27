@@ -1,8 +1,9 @@
 #!/bin/sh
 
 # Install the local fx -> T3 Code HTTP quota bridge (idempotent). Run by the
-# top-level install.sh, and safe to run alone. Skips machines without both `fx`
-# and `~/.t3/userdata`. Failures warn but do not abort.
+# top-level install.sh, and safe to run alone. macOS only: T3 Code counts each
+# machine's bridge as a separate source, so a second one would list fx twice.
+# Skips Macs without both `fx` and `~/.t3/userdata`. Failures warn but do not abort.
 
 set -eu
 
@@ -34,6 +35,7 @@ find_fx_bin() {
   return 1
 }
 
+[ "$(uname -s)" = Darwin ] || exit 0
 [ -d "$t3_home/userdata" ] || exit 0
 fx_bin="$(find_fx_bin)" || exit 0
 [ -f "$source_script" ] || {
@@ -78,42 +80,7 @@ install_launchd_service() {
   done
 }
 
-install_systemd_service() {
-  unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-  unit="$unit_dir/fx-quota-bridge.service"
-  rendered="$(sed \
-    -e "s#@SCRIPT@#$installed_script#g" \
-    -e "s#@HOME@#$HOME#g" \
-    -e "s#@FX_BIN@#$fx_bin#g" \
-    "$script_dir/fx-quota-bridge.service")"
-  mkdir -p "$unit_dir"
-  unit_changed=0
-  if [ ! -f "$unit" ] || [ "$(cat "$unit")" != "$rendered" ]; then
-    echo "Installing $unit"
-    printf '%s\n' "$rendered" > "$unit"
-    unit_changed=1
-  fi
-  if ! command -v systemctl >/dev/null 2>&1; then
-    echo "WARNING: systemctl not found; start $installed_script manually." >&2
-    return 0
-  fi
-  if [ "$unit_changed" -eq 1 ]; then
-    systemctl --user daemon-reload || echo "WARNING: systemctl --user daemon-reload failed." >&2
-  fi
-  if [ "$script_changed" -eq 1 ] || [ "$unit_changed" -eq 1 ]; then
-    systemctl --user enable --now fx-quota-bridge.service \
-      && systemctl --user restart fx-quota-bridge.service \
-      || echo "WARNING: could not start fx-quota-bridge.service." >&2
-  elif ! systemctl --user is-active --quiet fx-quota-bridge.service; then
-    systemctl --user enable --now fx-quota-bridge.service \
-      || echo "WARNING: could not start fx-quota-bridge.service." >&2
-  fi
-}
-
-case "$(uname -s)" in
-  Darwin) install_launchd_service ;;
-  Linux) install_systemd_service ;;
-esac
+install_launchd_service
 
 register_t3_quota_source() {
   if ! command -v jq >/dev/null 2>&1; then

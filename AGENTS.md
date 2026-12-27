@@ -56,13 +56,13 @@ It is a false positive — this repo has no web app. Ignore it.
   and ARC Pi get a symlink at `APPEND_SYSTEM.md` in `~/.pi/agent` and `~/.arc-pi`, unless
   their `AGENTS.md` already has the block (omarchy shares one file between Codex, Pi and
   Claude Code).
-- It runs `t3/install.sh`, which installs a local loopback HTTP quota bridge
+- On macOS, it runs `t3/install.sh`, which installs a local loopback HTTP quota bridge
   (`bin/fx-quota-bridge` → `~/.local/libexec/fx-quota-bridge` on `127.0.0.1:8784/quota`)
-  as a macOS LaunchAgent (`sh.dotfiles.fx-quota-bridge`) or Linux user systemd service
-  (`fx-quota-bridge.service`) and registers it as the `fx-vercel` HTTP quota source in
+  as a LaunchAgent (`sh.dotfiles.fx-quota-bridge`) and registers it as the `fx-vercel` HTTP quota source in
   `~/.t3/userdata/settings.json` (backed up first) so T3 Code Desktop, Web, and A3 mobile
   display live `fx` / Vercel AI Gateway Token Pass, budget, and credit balances. Skipped
-  when `fx` or `~/.t3/userdata` is missing.
+  when `fx` or `~/.t3/userdata` is missing, and on Linux, where a second bridge would
+  list fx twice.
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
   `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. Omarchy's
   repo still ships the old Alpha build, so the AUR package is named explicitly. The Linux
