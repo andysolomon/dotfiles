@@ -1,3 +1,9 @@
+## [1.25.0](https://github.com/andysolomon/dotfiles/compare/v1.24.0...v1.25.0) (2026-12-27)
+
+### Features
+
+* **t3:** show fx / Vercel AI Gateway limits in T3 Code ([#47](https://github.com/andysolomon/dotfiles/issues/47)) ([6ceabf6](https://github.com/andysolomon/dotfiles/commit/6ceabf6b80c1d873de2e60987836cd1fac8819e4))
+
 ## [1.24.0](https://github.com/andysolomon/dotfiles/compare/v1.23.0...v1.24.0) (2026-12-27)
 
 ### Features
