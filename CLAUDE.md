@@ -216,7 +216,7 @@ configuration, generated/themed files, and first-run hooks remain unmanaged.
 ### SSH
 
 `ssh/config` is installed as `~/.ssh/config`. It tracks safe host aliases `ssh mini`,
-`ssh macbook`, `ssh omarchy`, and `ssh quattro`; never commit private keys, `known_hosts`,
+`ssh macbook`, `ssh omarchy`, `ssh quattro`, and `ssh atlanta`; never commit private keys, `known_hosts`,
 or credentials.
 
 ### Tailscale machine ops

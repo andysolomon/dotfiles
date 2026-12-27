@@ -25,6 +25,13 @@ Host quattro
   IdentityFile ~/.ssh/id_ed25519
   IdentitiesOnly yes
 
+Host atlanta
+  HostName atlanta
+  User andrewsolomon
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+  UserKnownHostsFile ~/.ssh/known_hosts ~/.config/t3os/known_hosts
+
 Host *
   AddKeysToAgent yes
   IdentityFile ~/.ssh/id_ed25519
