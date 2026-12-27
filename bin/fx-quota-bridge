@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""Local HTTP quota source bridging `fx` (Vercel AI Gateway) into T3 Code.
+
+Serves T3 Code's `HttpQuotaResponse` v1 JSON on loopback (`127.0.0.1:8784/quota`)
+so Usage -> Limits, thread details, and A3 mobile show live Token Pass, budget,
+and AI Gateway credit balances without patching T3 Code.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
+
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8784
+DEFAULT_CACHE_TTL_S = 60.0
+DEFAULT_STALE_TTL_S = 900.0
+DEFAULT_COMMAND_TIMEOUT_S = 8.0
+DEFAULT_PROVIDER_INSTANCE_ID = "fx"
+
+
+def parse_float(value: Any) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(parsed):
+        return None
+    return parsed
+
+
+def clamp_percent(value: float) -> float:
+    if not math.isfinite(value):
+        return 0.0
+    clamped = max(0.0, min(100.0, value))
+    return round(clamped, 2)
+
+
+def fmt_usd(amount: float) -> str:
+    if not math.isfinite(amount) or amount <= 0:
+        return "$0"
+    if amount < 0.01:
+        formatted = f"{amount:.4f}".rstrip("0").rstrip(".")
+        return f"${formatted}"
+    rounded = round(amount, 2)
+    if abs(rounded - round(rounded)) < 1e-9:
+        return f"${int(round(rounded))}"
+    return f"${rounded:.2f}"
+
+
+def normalize_iso_datetime(value: Any) -> Optional[str]:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        # Treat values >= 1e12 as epoch milliseconds, otherwise epoch seconds.
+        seconds = float(value) / 1000.0 if value >= 1e12 else float(value)
+        try:
+            dt = datetime.fromtimestamp(seconds, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+        return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    candidate = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        dt = datetime.fromisoformat(candidate)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def resolve_fx_binary(explicit: Optional[str] = None) -> Optional[str]:
+    candidates: List[str] = []
+    if explicit:
+        candidates.append(explicit)
+    env_bin = os.environ.get("FX_BIN", "").strip()
+    if env_bin:
+        candidates.append(env_bin)
+    which_fx = shutil.which("fx")
+    if which_fx:
+        candidates.append(which_fx)
+    home = Path.home()
+    candidates.extend(
+        [
+            str(home / ".local" / "bin" / "fx"),
+            "/opt/homebrew/bin/fx",
+            "/usr/local/bin/fx",
+        ]
+    )
+    for candidate in candidates:
+        expanded = os.path.expanduser(candidate)
+        if os.path.isfile(expanded) and os.access(expanded, os.X_OK):
+            return expanded
+    return None
+
+
+def build_quota_response(
+    credits: Optional[Dict[str, Any]],
+    usage: Optional[Dict[str, Any]],
+    *,
+    account_label: Optional[str] = None,
+    provider_instance_id: Optional[str] = DEFAULT_PROVIDER_INSTANCE_ID,
+) -> Dict[str, Any]:
+    windows: List[Dict[str, Any]] = []
+
+    usage_tp = usage.get("token_pass") if isinstance(usage, dict) else None
+    credits_tp = credits.get("token_pass") if isinstance(credits, dict) else None
+    if not isinstance(usage_tp, dict):
+        usage_tp = {}
+    if not isinstance(credits_tp, dict):
+        credits_tp = {}
+
+    # 1. Token Pass 5-hour rolling window
+    tp_window = usage_tp.get("window")
+    if isinstance(tp_window, dict):
+        w_limit = parse_float(tp_window.get("limit"))
+        w_used = parse_float(tp_window.get("used"))
+        w_pct = parse_float(tp_window.get("used_percent"))
+        if w_pct is None and w_limit is not None and w_limit > 0 and w_used is not None:
+            w_pct = (w_used / w_limit) * 100.0
+        if w_pct is not None:
+            entry: Dict[str, Any] = {
+                "id": "token-pass-window",
+                "kind": "session",
+                "label": "Session",
+                "usedPercent": clamp_percent(w_pct),
+            }
+            resets_at = normalize_iso_datetime(tp_window.get("resets_at"))
+            if resets_at is not None:
+                entry["resetsAt"] = resets_at
+            windows.append(entry)
+
+    # 2. Token Pass monthly credit allowance
+    tp_granted = parse_float(usage_tp.get("granted"))
+    tp_remaining = parse_float(credits_tp.get("remaining"))
+    if tp_remaining is None:
+        tp_remaining = parse_float(usage_tp.get("remaining"))
+    tp_resets_at = normalize_iso_datetime(
+        credits_tp.get("resets_at") or usage_tp.get("resets_at")
+    )
+    if tp_granted is not None and tp_granted > 0 and tp_remaining is not None:
+        tp_used = max(0.0, tp_granted - tp_remaining)
+        entry = {
+            "id": "token-pass",
+            "kind": "monthly",
+            "label": "Monthly",
+            "usedPercent": clamp_percent((tp_used / tp_granted) * 100.0),
+        }
+        if tp_resets_at is not None:
+            entry["resetsAt"] = tp_resets_at
+        windows.append(entry)
+
+    # 3. AI Gateway monthly budget (when team usage reports & budget exist)
+    budget = usage.get("budget") if isinstance(usage, dict) else None
+    if isinstance(budget, dict):
+        b_limit = parse_float(budget.get("limit"))
+        b_spent = parse_float(budget.get("spent"))
+        if b_spent is None:
+            b_spent = parse_float(budget.get("used"))
+        b_pct = parse_float(budget.get("used_percent"))
+        if b_pct is None and b_limit is not None and b_limit > 0 and b_spent is not None:
+            b_pct = (b_spent / b_limit) * 100.0
+        if b_pct is not None:
+            label = str(budget.get("name") or "").strip() or "Budget"
+            period = str(budget.get("period") or "").strip().lower()
+            kind = (
+                "weekly"
+                if "week" in period
+                else "session"
+                if "day" in period or "hour" in period
+                else "monthly"
+            )
+            entry = {
+                "id": "monthly-budget",
+                "kind": kind,
+                "label": label,
+                "usedPercent": clamp_percent(b_pct),
+            }
+            resets_at = normalize_iso_datetime(
+                budget.get("resets_at") or budget.get("resets_at_ms")
+            )
+            if resets_at is not None:
+                entry["resetsAt"] = resets_at
+            windows.append(entry)
+
+    # 4. AI Gateway credit balance
+    if isinstance(credits, dict):
+        balance = parse_float(credits.get("balance"))
+        used = parse_float(credits.get("used"))
+        if balance is not None:
+            if used is not None and used >= 0:
+                total = balance + used
+                used_pct = (used / total) * 100.0 if total > 0 else 100.0
+            else:
+                used_pct = 100.0 if balance <= 0 else 0.0
+            windows.append(
+                {
+                    "id": "ai-gateway-credits",
+                    "kind": "other",
+                    # A prepaid balance has no reset, so the dollars matter more than the bar.
+                    "label": f"Credits · {fmt_usd(balance)}",
+                    "usedPercent": clamp_percent(used_pct),
+                }
+            )
+
+    if not windows:
+        raise RuntimeError("fx returned no quota or credit data")
+
+    account: Dict[str, Any] = {
+        "id": "vercel-ai-gateway",
+        "label": (account_label or "").strip() or "Vercel AI Gateway",
+        "windows": windows,
+    }
+    clean_instance_id = (provider_instance_id or "").strip()
+    if clean_instance_id:
+        account["providerInstanceId"] = clean_instance_id
+
+    return {
+        "version": 1,
+        "accounts": [account],
+    }
+
+
+class FxCollector:
+    def __init__(
+        self,
+        fx_bin: str,
+        *,
+        timeout_s: float = DEFAULT_COMMAND_TIMEOUT_S,
+        account_label: Optional[str] = None,
+        provider_instance_id: Optional[str] = DEFAULT_PROVIDER_INSTANCE_ID,
+    ) -> None:
+        self.fx_bin = fx_bin
+        self.timeout_s = timeout_s
+        self.account_label = account_label
+        self.provider_instance_id = provider_instance_id
+
+    def _run_fx(self, args: List[str]) -> Tuple[int, str, str]:
+        proc = subprocess.run(
+            [self.fx_bin, *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=self.timeout_s,
+            check=False,
+        )
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def _run_fx_json(self, args: List[str]) -> Optional[Dict[str, Any]]:
+        try:
+            code, stdout, stderr = self._run_fx(args)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print(f"fx {' '.join(args)} failed: {exc}", file=sys.stderr, flush=True)
+            return None
+        raw = stdout.strip()
+        if not raw:
+            if code != 0:
+                detail = stderr.strip() or f"exit {code}"
+                print(
+                    f"fx {' '.join(args)} returned no output: {detail}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            return None
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                f"fx {' '.join(args)} invalid JSON: {exc}", file=sys.stderr, flush=True
+            )
+            return None
+        return parsed if isinstance(parsed, dict) else None
+
+    def collect(self) -> Dict[str, Any]:
+        # Run sequentially so both commands do not contend on ~/.fx/logins.lock.
+        credits = self._run_fx_json(["credits", "--json"])
+        usage = self._run_fx_json(["usage", "--period", "month", "--json"])
+        return build_quota_response(
+            credits,
+            usage,
+            account_label=self.account_label,
+            provider_instance_id=self.provider_instance_id,
+        )
+
+
+class QuotaCache:
+    def __init__(
+        self,
+        fetcher: Callable[[], Dict[str, Any]],
+        *,
+        ttl_s: float = DEFAULT_CACHE_TTL_S,
+        stale_ttl_s: float = DEFAULT_STALE_TTL_S,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._fetcher = fetcher
+        self._ttl_s = ttl_s
+        self._stale_ttl_s = stale_ttl_s
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._payload: Optional[Dict[str, Any]] = None
+        self._fetched_at: float = 0.0
+
+    def get(self, *, force_refresh: bool = False) -> Dict[str, Any]:
+        now = self._clock()
+        if (
+            not force_refresh
+            and self._payload is not None
+            and (now - self._fetched_at) < self._ttl_s
+        ):
+            return self._payload
+
+        with self._lock:
+            now = self._clock()
+            if (
+                not force_refresh
+                and self._payload is not None
+                and (now - self._fetched_at) < self._ttl_s
+            ):
+                return self._payload
+            try:
+                payload = self._fetcher()
+            except Exception as exc:
+                if (
+                    self._payload is not None
+                    and (now - self._fetched_at) < self._stale_ttl_s
+                ):
+                    print(
+                        f"refresh failed ({exc}); serving cached quota snapshot",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    return self._payload
+                raise
+            self._payload = payload
+            self._fetched_at = self._clock()
+            return payload
+
+
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def make_handler(
+    cache: QuotaCache, *, fx_bin: str, verbose: bool = False
+) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, status: int, body: Dict[str, Any]) -> None:
+            encoded = (
+                json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "\n"
+            ).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            if parsed.path == "/healthz":
+                self._send_json(HTTPStatus.OK, {"ok": True, "fx": fx_bin})
+                return
+            if parsed.path not in ("/", "/quota"):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                return
+            query = parse_qs(parsed.query)
+            force_refresh = query.get("refresh", ["0"])[0].lower() in (
+                "1",
+                "true",
+                "yes",
+            )
+            try:
+                payload = cache.get(force_refresh=force_refresh)
+            except Exception as exc:
+                print(f"quota read failed: {exc}", file=sys.stderr, flush=True)
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"error": "fx quota unavailable"},
+                )
+                return
+            self._send_json(HTTPStatus.OK, payload)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            if verbose:
+                super().log_message(format, *args)
+
+    return Handler
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Serve fx / Vercel AI Gateway quotas as a T3 Code HTTP quota source."
+    )
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("FX_QUOTA_HOST", DEFAULT_HOST),
+        help=f"Listen host (default: {DEFAULT_HOST})",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("FX_QUOTA_PORT", str(DEFAULT_PORT))),
+        help=f"Listen port (default: {DEFAULT_PORT})",
+    )
+    parser.add_argument(
+        "--fx-bin",
+        default=None,
+        help="Path to the fx binary (default: FX_BIN, PATH, or ~/.local/bin/fx)",
+    )
+    parser.add_argument(
+        "--cache-ttl",
+        type=float,
+        default=float(os.environ.get("FX_QUOTA_CACHE_TTL", str(DEFAULT_CACHE_TTL_S))),
+        help=f"Cache TTL in seconds (default: {int(DEFAULT_CACHE_TTL_S)})",
+    )
+    parser.add_argument(
+        "--provider-instance-id",
+        default=os.environ.get(
+            "FX_QUOTA_PROVIDER_INSTANCE_ID", DEFAULT_PROVIDER_INSTANCE_ID
+        ),
+        help="T3 Code providerInstanceId to bind quotas to (empty string omits)",
+    )
+    parser.add_argument(
+        "--account-label",
+        default=os.environ.get("FX_QUOTA_ACCOUNT_LABEL", ""),
+        help="Override account display label",
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Print one HttpQuotaResponse JSON document to stdout and exit",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        default=os.environ.get("FX_QUOTA_VERBOSE", "") == "1",
+        help="Log every HTTP request",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+    fx_bin = resolve_fx_binary(args.fx_bin)
+    if not fx_bin:
+        print(
+            "ERROR: fx binary not found (checked FX_BIN, PATH, and ~/.local/bin/fx).",
+            file=sys.stderr,
+        )
+        return 1
+
+    collector = FxCollector(
+        fx_bin,
+        account_label=args.account_label.strip() or None,
+        provider_instance_id=args.provider_instance_id,
+    )
+
+    if args.once:
+        try:
+            payload = collector.collect()
+        except Exception as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    cache = QuotaCache(collector.collect, ttl_s=max(0.0, args.cache_ttl))
+    server = ReusableThreadingHTTPServer(
+        (args.host, args.port),
+        make_handler(cache, fx_bin=fx_bin, verbose=args.verbose),
+    )
+
+    def _shutdown(_signum: int, _frame: Any) -> None:
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _shutdown)
+    signal.signal(signal.SIGINT, _shutdown)
+
+    # Warm the cache asynchronously so the first T3 poll returns immediately.
+    def _warm() -> None:
+        try:
+            cache.get()
+        except Exception as exc:
+            print(f"initial cache warm failed: {exc}", file=sys.stderr, flush=True)
+
+    threading.Thread(target=_warm, daemon=True).start()
+
+    print(
+        f"fx-quota-bridge listening on http://{args.host}:{args.port}/quota (fx={fx_bin})",
+        file=sys.stderr,
+        flush=True,
+    )
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

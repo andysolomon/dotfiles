@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- t3/install.sh fills in @SCRIPT@, @HOME@, and @FX_BIN@ and installs this as
+     ~/Library/LaunchAgents/sh.dotfiles.fx-quota-bridge.plist on Macs with fx + T3 Code. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>sh.dotfiles.fx-quota-bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>@SCRIPT@</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>@HOME@</string>
+    <key>FX_BIN</key>
+    <string>@FX_BIN@</string>
+    <key>PATH</key>
+    <string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>@HOME@/Library/Logs/fx-quota-bridge.log</string>
+  <key>StandardErrorPath</key>
+  <string>@HOME@/Library/Logs/fx-quota-bridge.log</string>
+</dict>
+</plist>
