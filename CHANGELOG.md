@@ -1,3 +1,9 @@
+## [1.24.0](https://github.com/andysolomon/dotfiles/compare/v1.23.0...v1.24.0) (2026-12-27)
+
+### Features
+
+* **ssh:** add the atlanta host alias ([#46](https://github.com/andysolomon/dotfiles/issues/46)) ([00f3742](https://github.com/andysolomon/dotfiles/commit/00f37425d003bbbacc7794c974f8548240fdfd75))
+
 ## [1.23.0](https://github.com/andysolomon/dotfiles/compare/v1.22.0...v1.23.0) (2026-12-24)
 
 ### Features
