@@ -25,7 +25,7 @@ It is a false positive — this repo has no web app. Ignore it.
   `docs/` (repo planning),
   `herdr/` (XDG config, not `~/.herdr`), `omarchy/`
   (Omarchy-specific XDG config), `ssh/` (installed as `~/.ssh/config`, without
-  managing private keys), and `voicestudio/` (a launchd job for the Mac). A new top-level file
+  managing private keys), `t3/` (T3 Code helpers), and `voicestudio/` (a launchd job for the Mac). A new top-level file
   named `foo` becomes `~/.foo` on next install — name new files with that in mind.
 - It **never overwrites** top-level `~/.<name>` targets: if the destination already exists
   and is not a symlink, it only warns. Existing symlinks are left untouched. To re-link
@@ -58,6 +58,13 @@ It is a false positive — this repo has no web app. Ignore it.
   and ARC Pi get a symlink at `APPEND_SYSTEM.md` in `~/.pi/agent` and `~/.arc-pi`, unless
   their `AGENTS.md` already has the block (omarchy shares one file between Codex, Pi and
   Claude Code).
+- It runs `t3/install.sh`, which installs a local loopback HTTP quota bridge
+  (`bin/fx-quota-bridge` → `~/.local/libexec/fx-quota-bridge` on `127.0.0.1:8784/quota`)
+  as a macOS LaunchAgent (`sh.dotfiles.fx-quota-bridge`) or Linux user systemd service
+  (`fx-quota-bridge.service`) and registers it as the `fx-vercel` HTTP quota source in
+  `~/.t3/userdata/settings.json` (backed up first) so T3 Code Desktop, Web, and A3 mobile
+  display live `fx` / Vercel AI Gateway Token Pass, budget, and credit balances. Skipped
+  when `fx` or `~/.t3/userdata` is missing.
 - It installs the T3 Code desktop app when it is missing or older than Beta (0.1.0): the
   `t3-code` cask on macOS, `aur/t3code-bin` through `yay` on Arch-based Linux. On Linux,
   the self-updating AppImage from T3's own installer
@@ -178,6 +185,10 @@ inside Herdr.
 - `heavy` — run one heavy job (full test suite, eval, render, model check) at a time per
   machine: `heavy bun run test:e2e`. Others wait their turn, up to `HEAVY_WAIT` seconds
   (default 3600), then run at low priority. `heavy --status` says what is running.
+- `fx-quota-bridge` — local HTTP quota source bridging `fx credits --json` and
+  `fx usage --period month --json` into T3 Code's `HttpQuotaResponse` v1 format
+  (`fx-quota-bridge --once` prints one snapshot; installed as a background service by
+  `t3/install.sh`).
 - `voicestudio-watchdog` — macOS only; see VoiceStudio (Mac) below.
 
 ### VoiceStudio (Mac)
